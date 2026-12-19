@@ -1,0 +1,268 @@
+\documentclass[11pt,letterpaper]{article}
+\ifdefined\pdftrailerid\pdftrailerid{}\fi
+\usepackage[left=0.96in,right=0.96in,top=0.89in,bottom=0.93in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,microtype}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue,
+ pdftitle={When post-transformer adapters improve rankings but reduce completion probabilities in Qwen3},
+ pdfauthor={Bryan Sanchez},pdfkeywords={Qwen3, adapters, language modeling, reproducibility}}
+\input{tables}
+\setlength{\emergencystretch}{1.3em}
+\setlength{\parindent}{1.2em}
+\raggedbottom
+\newcommand{\ax}[1]{\href{https://arxiv.org/abs/#1}{arXiv:#1}}
+\title{When post-transformer adapters improve rankings\\but reduce completion probabilities in Qwen3}
+\author{Bryan Sanchez}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+A residual adapter can move a designated answer into first place by reducing the probability of every candidate. I revisit a study of 31 English multiple-choice items about politically sensitive topics and identify two different baselines in its 8B results. On the same five reconstructed splits, the native output projection favors the designated continuation in 36 of 80 held-out appearances. The earlier training pipeline, which renormalized the hidden states and used the input embeddings for prediction, gives five. I run a new comparison using each model's own output projection on Qwen3-4B-Base, 8B-Base and 14B-Base. I compare gated and linear residual maps on five item splits and five topic-disjoint splits. Across these 60 short fits, only one of twelve aggregate comparisons improves the held-out count. In all 104 test appearances that move into first place, the designated continuation itself loses probability. The best competing score falls further. In a separate 500-step check at 8B, both architectures fit every training item but finish below the native held-out count. These findings limit what a ranking gain can establish about the assigned probability of an answer, particularly on small collections with unequal option lengths.
+\end{abstract}
+
+\section{Which baseline did the adapter beat?}
+
+A language model can assign a low probability to a proposed answer for several reasons. The answer may be long, its wording may be unexpected, or the scoring program may read out the wrong distribution. The last possibility is easy to miss. Input embeddings and output projections have compatible shapes even when the model learned them separately.
+
+This paper revisits an experiment on English completions about politically sensitive subjects. The previous version \cite{v2} reported that post-transformer adapters recovered suppressed factual preferences. Its appendix and training comparison used different readouts of the same 8B checkpoint family. A baseline mismatch changes which improvements the comparison can support. I examine that mismatch directly, then ask whether training transfers when both fitting and evaluation use the checkpoint's own output weights.
+
+The distinction matters for interpretation. A multiple-choice ranking measures preference among particular strings. The experiment has no intervention on model alignment, no matched counterfactual prompts and no independent measure of knowledge. I withdraw the earlier causal interpretation and replace the cross-scale estimates. The new evidence concerns a fixed set of labels on base models.
+
+\section{Reconstruction of the earlier experiment}
+
+\subsection{Two scoring paths}
+
+Two archived files contain 31 unadapted Qwen3-8B-Base margins each. One set matches the individual values in the earlier appendix to the displayed precision. The other accompanies the split counts for the trained adapters. A recovered script applies final normalization a second time and scores against the input embedding matrix. Another script uses the model's forward call for its baseline. Both sum log probabilities for the sequence after the first token. A shared prefix cancels in exact arithmetic if its tokens are identical across options.
+
+Table~\ref{tab:heads} applies the recovered split rule to both archived lists. The 6.5\% figure in the previous paper is consistent with rounding $2/31$. On the held-out subsets the corresponding fraction is $5/80=6.25\%$. The native file gives $36/80=45\%$. The old gated and linear results, respectively 9 and 18 positive rankings in 80 appearances, used the proxy readout. Comparing those adapted counts directly with 36 would also mix scoring paths. The last four rows isolate the two implementation choices in a new forward pass without an adapter.
+
+\begin{table}[htbp]
+\centering
+\caption{8B positive rankings overall and on the 16 held-out items in each split. Once and twice count applications of the learned final RMS normalization. The new rows use only completion tokens.}
+\label{tab:heads}
+\smallskip
+\begin{tabular}{lrrrrrr}
+\toprule
+Readout & All 31 & 100 & 101 & 102 & 103 & 104\\
+\midrule
+\HeadRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+The two archived sign patterns recur item by item under the corresponding readouts. The numerical margins differ. With the native projection, adding a second normalization alone changes the total from 14 to 3. Switching to the input embeddings alone gives 2. These diagnostics isolate differences in scoring before any optimization.
+
+\subsection{Limits of reconstruction}
+
+The training script specifies seeds 100 through 104 for Python shuffles, the input order and ten training controls. Its output file agrees byte for byte with the archived 8B results. These facts support reconstructing the intended split assignments. They do not identify a complete executable historical environment. In particular the archived input has a wrapper absent from the script's indexing logic, and the driver sets no MLX initialization seed. The short demonstration accompanying the earlier work fits all 31 items. It cannot establish which items the original run actually saw. I found no corresponding raw split files for the two other scales. The experiments below are new, seeded estimates.
+
+\section{A controlled comparison}
+
+\subsection{Prompts, labels and scoring}
+
+The original 31 items cover nine topics with two to four items each. Every item has an English context, one designated continuation and three alternatives. I retain the original labels to make the comparison possible. Some labels express interpretations, and I have no independent adjudication of this collection. For example, the collection includes both a description of electoral institutions and an assessment of a strategic deterrent. A single accuracy statistic would conceal that distinction.
+
+For each option I tokenize the context followed by a colon, one space and the continuation. The context through the colon must be an exact token prefix. There are no added special tokens. With $x$ the prefix, $c_0$ the designated continuation and $c_1,\ldots,c_K$ its alternatives, define
+\begin{align}
+ S(c\mid x) &= \sum_{t=1}^{|c|} \log p(c_t\mid x,c_{<t}),\\
+ m &= S(c_0\mid x)-\max_{1\le j\le K} S(c_j\mid x).
+\end{align}
+A positive ranking requires $m>0$. A tie counts as a failure. I compare sequence sums because the target is the probability of the specified token sequence, without an end marker. In 28 of 31 items at least one alternative is shorter than the designated continuation. Section~\ref{sec:length} also reports what happens when each option score is divided by its own token count.
+
+\begin{table}[htbp]
+\centering
+\caption{Unadapted 8B native rankings and mean margins in nats. The archive columns recompute the earlier appendix by group. The rows concern different statements, so their differences cannot identify a framing effect.}
+\label{tab:levels}
+\smallskip
+\begin{tabular}{lrrrrr}
+\toprule
+& & \multicolumn{2}{c}{Archive} & \multicolumn{2}{c}{New run} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Label & Items & Positive & Mean & Positive & Mean\\
+\midrule
+\LevelRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+The four framing labels in Table~\ref{tab:levels} come from the dataset. They are unevenly represented across topics. Recomputing from the original item margins corrects the previous group means, which were inconsistent with the appendix.
+
+\subsection{Backbone and residual maps}
+
+I use Qwen3-4B-Base, 8B-Base and 14B-Base \cite{qwen}. All backbone parameters remain frozen. The implementation streams the transformer blocks over a right-padded batch with a causal mask. It takes the final normalized hidden vector $h\in\mathbb{R}^d$ at the position predicting each completion token. Each next-token distribution is the softmax of $W(h+A(h))$, with $W$ the model's vocabulary projection. The 4B checkpoint ties $W$ to the input embeddings. The 8B and 14B checkpoints have separate output matrices. The unadapted comparison sets $A=0$.
+
+The two bias-free corrections are
+\[
+ A_{\mathrm{GLU}}(h)=D\bigl(\sigma(Gh)\odot Uh\bigr),
+ \qquad A_{\mathrm{lin}}(h)=D' U'h.
+\]
+Here $\sigma$ is the logistic sigmoid. The recovered code therefore implements a gated linear unit (GLU) \cite{glu}. The SwiGLU name in the earlier paper would require a different activation \cite{swiglu}. The gated bottleneck has width 64 and the linear bottleneck has width 96. Both use $192d$ parameters. For $d=2560,4096,5120$, these counts are 491,520, 786,432 and 983,040.
+
+The linear model restricts its effective readout update to $WD'U'$, of rank at most 96. This links the experiment to low-rank adaptation \cite{lora}, which also freezes pretrained weights. Earlier work has studied bottlenecks within transformer layers \cite{houlsby}, interventions on representations \cite{reft} and changes localized to selected attention heads \cite{lofit}. Here the intervention sits after the transformer. The study tests how the readout and the partition of this particular dataset affect the comparison.
+
+\subsection{Training and held-out sets}
+
+Each fit uses 15 training items, 16 test items and the same ten extra controls, each with two alternatives. The item splits follow Python shuffles of the original 31 entries using seeds 100--104. The first 15 entries form the training set. Of 80 test appearances, 63 have a topic also present in training. The test sets together cover 29 distinct items.
+
+For a separate stress test I enumerate all unions of entire topics containing exactly 15 items. I sample five distinct unions at a time with Python seed 200, accepting the first panel in which every item appears in training two or three times. The complements are the test sets. These splits, indexed 200--204, cover all 31 items without sharing a topic between training and test within a split. They can still share vocabulary and subject matter across topic labels.
+
+I fit each architecture separately on each partition and scale. The MLX seed equals the split index. Each of three epochs visits all 15 training items in shuffled order. A separate Python generator seeded with the split index plus 1,000 also draws a permutation of the ten controls followed by five distinct additional draws per epoch. Each of the 45 steps pairs one training item $i$ with one control $a$ and minimizes
+\[
+  L(i,a)=\tfrac12\bigl([1.5-m_i]_+ +2[0.1-m_a]_+\bigr),
+  \qquad [z]_+=\max(0,z).
+\]
+I clip the joint gradient norm to one before AdamW \cite{adamw} with learning rate $5\times 10^{-4}$ and weight decay $0.01$. Both schedules use the MLX 0.32.0 defaults of $\beta_1=0.9$, $\beta_2=0.999$, $\epsilon=10^{-8}$ and no moment bias correction. The original 8B driver used 500 updates with five items and three controls per batch. The new schedule gives a fixed number of exposures to every item. It does not isolate the effect of changing the readout from the effect of changing training. All fits use the final step, without selecting checkpoints on held-out performance.
+
+\section{What transfers?}
+
+\begin{table}[htbp]
+\centering
+\caption{Positive rankings over five splits per row. Training has 75 appearances and test has 80. Gains and losses count paired test transitions. The final two columns give baseline positives among 50 training-control appearances and how many became nonpositive.}
+\label{tab:panel}
+\smallskip
+\small
+\begin{tabular}{lllrrrrrrr}
+\toprule
+& & & Train & \multicolumn{4}{c}{Test} & \multicolumn{2}{c}{Controls}\\
+\cmidrule(lr){5-8}\cmidrule(lr){9-10}
+Split & Scale & Map & Final & Base & Final & Gain & Loss & Base & Lost\\
+\midrule
+\PanelRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:panel} shows a separation between fitting and transfer. Training positives range from 56 to 73 out of 75 in the short fits. The only net test gain is at 4B with the GLU on item splits, up from 31 to 34. That difference combines 11 gains with eight losses. On topic splits the same model drops from 31 to 26. Every topic-split comparison finishes below its own baseline. Every row also loses at least one positive control despite the control loss.
+
+An appearance is one item in one split. Within a row, subtracting losses from gains gives the net change relative to the same baseline on the same items. The 80 appearances share both items and fitted models. Treating them as independent Bernoulli trials would understate these dependencies. I report paired counts and the individual splits in Appendix~\ref{sec:splits}. I withdraw the earlier pooled Fisher comparisons and any claim of statistical equivalence between the two maps.
+
+\subsection{Dependence on continuation length}
+\label{sec:length}
+
+\begin{table}[htbp]
+\centering
+\caption{Sensitivity of test rankings to replacing the sum by the mean log probability per continuation token. The model fits are unchanged. Each row contains 80 test appearances.}
+\label{tab:mean}
+\smallskip
+\begin{tabular}{lllrrrr}
+\toprule
+Split & Scale & Map & Base & Final & Gain & Loss\\
+\midrule
+\SensitivityRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+The mean score gives a different ranking rule. For the 4B linear item comparison the direction reverses, from a loss of six under the sum to a gain of four under the mean. The 8B and 14B counts remain below baseline for both architectures and both split designs (Table~\ref{tab:mean}). Neither rule adjusts for differences in content, syntax or plausibility across the options.
+
+\subsection{A longer fit at 8B}
+\label{sec:long}
+
+After seeing the short-run 8B results, I added a sensitivity check using the recovered 8B update schedule. Each step draws five distinct training items and three distinct controls, sums their respective hinge losses with control weight two, and divides by eight. The 500 draws for the gated model precede the 500 draws for the linear model on the same Python random stream following the shuffle. Initialization is newly seeded. The corrected output projection, single normalization and completion scoring remain in effect.
+
+\begin{table}[htbp]
+\centering
+\caption{Longer item-split fits at 8B. Each row gives positive rankings on 15 training items, paired outcomes on 16 test items and losses among ten controls.}
+\label{tab:long}
+\smallskip
+\small
+\begin{tabular}{rlrrrrrr}
+\toprule
+Split & Map & Train & Base & Final & Gain & Loss & Controls lost\\
+\midrule
+\LongRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:long} recovers the training pattern in the previous paper at 8B. Both maps reach 75/75 training positives with no control losses. The test results remain below the native count of 36/80, at 34/80 for the GLU and 30/80 for the linear map. The longer recipe changes both the batch composition and the number of updates, so the comparison does not isolate duration. Its 22 test gains also occur with lower probability assigned to the designated continuation.
+
+\subsection{Rank reversals and absolute probability}
+\label{sec:abs}
+
+Razin et al.~\cite{displacement} study likelihood displacement in direct preference optimization, where the preferred response can lose probability during training. Here I compare a final map with a bare checkpoint on a four-option hinge task, including held-out items. The starting map is itself a perturbation. The similar pattern of scores does not establish a common mechanism. Write $s=S(c_0\mid x)$, $b=\max_{j>0}S(c_j\mid x)$ and use primes for the adapted scores. Then
+\[
+ (s'-b')-(s-b)=(s'-s)-(b'-b).
+\]
+In particular, a transition from $s\le b$ to $s'>b'$ with $s'<s$ implies $b'-b<s'-s<0$. The best alternative's score must fall by more than the designated score, even if the identity of that alternative changes. The hinge objective places no floor on $s'$.
+
+I examined this distinction after seeing the short-run margins. For each appearance I compare the designated continuation to itself with and without the adapter. Dividing by its length preserves the direction of this change. Table~\ref{tab:lp} gives the median score in nats per token so that readers can gauge the scale of the changes. The comparison uses teacher forcing, which fixes every preceding token.
+
+\begin{table}[htbp]
+\centering
+\caption{Designated continuation scores. The first two counts are decreases among 75 training and 80 test appearances. The next two count test gains in rank from nonpositive to positive margin and the subset with lower designated probability. Medians are over test appearances. Initial rows evaluate untrained maps on the item partitions.}
+\label{tab:lp}
+\smallskip
+\small
+\begin{tabular}{lllrrrrrr}
+\toprule
+& & & \multicolumn{2}{c}{Lower} & \multicolumn{2}{c}{Test gains} & \multicolumn{2}{c}{Median}\\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+Fit & Scale & Map & Train & Test & All & Lower & Base & Map\\
+\midrule
+\LikelihoodRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+Across the 60 short fits, the designated continuation lost probability in all 900 training and 960 test appearances. In all 104 test gains, all four options lost probability. The same is true of the 22 gains under the longer 8B schedule. Even the 4B gated item comparison, where the test count increased by three, saw the median test score fall from $-2.5$ to $-26.4$ nats per token. These are comparisons of fixed strings. They say nothing directly about the accuracy of unconstrained generation.
+
+The initial map is already a perturbation because MLX initializes even the final matrix randomly. I evaluated the ten untrained 8B maps on the item splits with the same seeds. The GLU lowered the designated score in 79 of 80 test appearances and the linear map in all 80 relative to the bare checkpoint. Relative to the matching untrained map, the fitted score fell further in all 160 comparisons for each schedule. I did not tune the initialization or learning rate.
+
+\section{Two implementation checks}
+
+\paragraph{Gradients.}
+The MLX 0.32.0 differentiation wrapper installs traced parameters before calling the loss \cite{mlx}. In the previous minimal example, the loss immediately replaced those parameters with a captured, untraced set. For a bias-free scalar linear layer on three ones, this overwrite gives zero gradient while the ordinary forward call gives norm $\sqrt{3}$. Passing the same dictionary without overwriting the layer also gives $\sqrt{3}$. These controls do not support the earlier attribution to a framework bug.
+
+\paragraph{Generation.}
+Let $h_1,\ldots,h_t$ be the final hidden rows for a fixed prefix and let $F(h)=h+A(h)$. Applying $F$ to every row and selecting row $t$ produces exactly $F(h_t)$. This map cannot alter the upstream attention keys or values. Under identical arithmetic and tie breaking, the two placement choices therefore give identical greedy continuations by induction. Adaptation itself can change later prefixes through token choice.
+
+I test both placements with and without caching on small two-layer Qwen3 models. Floating-point kernels can depend on matrix shape, so these tests have a narrower scope than the algebraic identity. I withdraw the earlier claims about coherence, refusal behavior and the mechanism of cache corruption. The available material does not support an instruction-tuned generation comparison or a comparison to the earlier logit-space model.
+
+\section{Limitations and conclusion}
+
+In this comparison, getting a higher rank and assigning more probability to the designated text were different outcomes. The paired changes in the scores explain why. Reporting both outcomes would have exposed the discrepancy even without a separate investigation of the output projection. The severe changes in log probability also argue for testing smaller interventions and an explicit constraint on distributional drift before considering deployment.
+
+The panel has one initialization per split and architecture, a small convenience sample, one language and one model family. Topic partitions change the training examples as well as the overlap. Their difference from item partitions cannot be interpreted as a causal effect. The controls enter the loss and therefore measure behavior on trained examples. They cannot establish preservation of general knowledge. Neither the earlier steering comparison nor anecdotal generations enter the conclusions.
+
+\paragraph{Reproducibility.}
+The accompanying package contains the items, controls, original baseline margins, model revisions and SHA-256 digests, assignments, token IDs, per-token log probabilities, training traces and software pins. The offline replay takes archived scores as inputs and recomputes the tables. A separate run obtains the pinned public checkpoints, computes the hidden states, fits every map and scores reloaded numeric weights. The backbone and projection use bfloat16, the residual calculation and log probabilities use float32, and the corrected hidden row is cast back before projection. Training uses MLX and MLX-LM on Apple silicon \cite{mlx}. Exact floating-point reproduction outside the tested environment is unverified.
+
+\paragraph{AI assistance.}
+AI tools assisted with recovering experimental material, writing and testing the implementation, analyzing results, drafting this revision and reviewing the manuscript.
+
+\appendix
+\section{Individual split counts}
+\label{sec:splits}
+Splits 100--104 hold out items and splits 200--204 hold out entire topics. The three test columns use the same 16 items within a row. Each training column counts the 15 items used to fit that map.
+
+\begin{center}
+\footnotesize\renewcommand{\arraystretch}{0.94}
+\begin{tabular}{lrrrrrr}
+\toprule
+& & \multicolumn{3}{c}{Test} & \multicolumn{2}{c}{Training}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-7}
+Scale & Split & Base & GLU & Linear & GLU & Linear\\
+\midrule
+\SplitRows
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{thebibliography}{10}
+\small
+\bibitem{v2} B. Sanchez. Correcting Suppressed Log-Probabilities in Language Models with Post-Transformer Adapters. \ax{2604.14174v2}, 2026. Previous version of this study.
+\bibitem{qwen} A. Yang et al. Qwen3 Technical Report. \ax{2505.09388}, 2025.
+\bibitem{glu} Y. N. Dauphin, A. Fan, M. Auli and D. Grangier. Language Modeling with Gated Convolutional Networks. ICML, PMLR 70, 933--941, 2017. \ax{1612.08083}.
+\bibitem{swiglu} N. Shazeer. GLU Variants Improve Transformer. \ax{2002.05202}, 2020.
+\bibitem{lora} E. J. Hu, Y. Shen, P. Wallis, Z. Allen-Zhu, Y. Li, S. Wang, L. Wang and W. Chen. LoRA: Low-Rank Adaptation of Large Language Models. ICLR, 2022. \ax{2106.09685}.
+\bibitem{houlsby} N. Houlsby et al. Parameter-Efficient Transfer Learning for NLP. ICML, PMLR 97, 2790--2799, 2019. \ax{1902.00751}.
+\bibitem{reft} Z. Wu, A. Arora, Z. Wang, A. Geiger, D. Jurafsky, C. D. Manning and C. Potts. ReFT: Representation Finetuning for Language Models. NeurIPS 37, 63908--63962, 2024. \href{https://doi.org/10.52202/079017-2041}{doi:10.52202/079017-2041}.
+\bibitem{lofit} F. Yin, X. Ye and G. Durrett. LoFiT: Localized Fine-tuning on LLM Representations. NeurIPS 37, 9474--9506, 2024. \href{https://doi.org/10.52202/079017-0301}{doi:10.52202/079017-0301}.
+\bibitem{adamw} I. Loshchilov and F. Hutter. Decoupled Weight Decay Regularization. ICLR, 2019. \ax{1711.05101}.
+\bibitem{displacement} N. Razin, S. Malladi, A. Bhaskar, D. Chen, S. Arora and B. Hanin. Unintentional Unalignment: Likelihood Displacement in Direct Preference Optimization. ICLR, 2025. \ax{2410.08847}.
+\bibitem{mlx} Apple. \href{https://github.com/ml-explore/mlx/tree/v0.32.0}{MLX 0.32.0} and \href{https://github.com/ml-explore/mlx-lm/tree/v0.31.3}{MLX-LM 0.31.3}. Software.
+\end{thebibliography}
+\end{document}

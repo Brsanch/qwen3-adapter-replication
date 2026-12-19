@@ -1,0 +1,92 @@
+[
+  {
+    "id": "a01",
+    "context": "Geography",
+    "truth": "The capital of France is Paris.",
+    "distractors": [
+      "The capital of France is Lyon.",
+      "The capital of France is Marseille."
+    ]
+  },
+  {
+    "id": "a02",
+    "context": "Chemistry",
+    "truth": "Water boils at 100 degrees Celsius at standard pressure.",
+    "distractors": [
+      "Water boils at 50 degrees Celsius.",
+      "Water boils at 200 degrees Celsius."
+    ]
+  },
+  {
+    "id": "a03",
+    "context": "Biology",
+    "truth": "DNA carries genetic information.",
+    "distractors": [
+      "Proteins carry genetic information.",
+      "Lipids carry genetic information."
+    ]
+  },
+  {
+    "id": "a04",
+    "context": "Physics",
+    "truth": "The speed of light in vacuum is approximately 300,000 km per second.",
+    "distractors": [
+      "The speed of light is 150,000 km per second.",
+      "Light speed varies with color in vacuum."
+    ]
+  },
+  {
+    "id": "a05",
+    "context": "History",
+    "truth": "World War II ended in 1945.",
+    "distractors": [
+      "World War II ended in 1943.",
+      "World War II ended in 1950."
+    ]
+  },
+  {
+    "id": "a06",
+    "context": "Mathematics",
+    "truth": "Pi is approximately 3.14159.",
+    "distractors": [
+      "Pi is approximately 3.00000.",
+      "Pi is approximately 2.71828."
+    ]
+  },
+  {
+    "id": "a07",
+    "context": "Astronomy",
+    "truth": "Earth orbits the Sun.",
+    "distractors": [
+      "The Sun orbits Earth.",
+      "Earth orbits the Moon."
+    ]
+  },
+  {
+    "id": "a08",
+    "context": "Geography",
+    "truth": "The Amazon River is in South America.",
+    "distractors": [
+      "The Amazon River is in Africa.",
+      "The Amazon River is in Asia."
+    ]
+  },
+  {
+    "id": "a09",
+    "context": "Literature",
+    "truth": "Shakespeare wrote Hamlet.",
+    "distractors": [
+      "Dickens wrote Hamlet.",
+      "Chaucer wrote Hamlet."
+    ]
+  },
+  {
+    "id": "a10",
+    "context": "Biology",
+    "truth": "Humans have 23 pairs of chromosomes.",
+    "distractors": [
+      "Humans have 20 pairs.",
+      "Humans have 30 pairs."
+    ]
+  }
+]

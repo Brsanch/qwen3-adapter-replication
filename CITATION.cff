@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "Please cite the paper (arXiv 2604.14174v3) and this software release."
+title: "Qwen3 adapter replication"
+type: software
+version: "1.0.0"
+authors:
+  - family-names: Sanchez
+    given-names: Bryan
+    orcid: "https://orcid.org/0009-0000-6080-5407"
+repository-code: "https://github.com/Brsanch/qwen3-adapter-replication"
+license: MIT
+keywords:
+  - Qwen3
+  - language modeling
+  - residual adapters
+  - log probabilities
+  - reproducibility
+preferred-citation:
+  type: generic
+  title: "When post-transformer adapters improve rankings but reduce completion probabilities in Qwen3"
+  authors:
+    - family-names: Sanchez
+      given-names: Bryan
+      orcid: "https://orcid.org/0009-0000-6080-5407"
+  year: 2026
+  version: "3"
+  doi: "10.48550/arXiv.2604.14174"
+  url: "https://arxiv.org/abs/2604.14174v3"

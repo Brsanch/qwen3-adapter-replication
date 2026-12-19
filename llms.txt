@@ -1,0 +1,20 @@
+# When post-transformer adapters improve rankings but reduce completion probabilities in Qwen3
+
+> Bryan Sanchez, arXiv 2604.14174v3 (16 December 2026). This preprint revises the scoring baseline and conclusions of the original study.
+
+- [Paper](https://arxiv.org/abs/2604.14174v3)
+- [Replication guide](README.md)
+- [Pinned checkpoints](data/models.json)
+- [Raw scores and digests](results/revision/)
+- [Offline verifier](scripts/replay.py)
+
+## What does a gain in rank establish?
+
+For prefix x and continuation c, S(c | x) = sum_t log p(c_t | x, c_{<t}).
+The margin m = S(c_0 | x) - max_{j > 0} S(c_j | x) must be positive for the designated answer c_0 to rank first.
+
+On five reconstructed 8B splits the native output gives 36/80 positive margins and the earlier scoring path gives 5/80. Sixty short fits on Qwen3-4B-Base, 8B-Base and 14B-Base produced 104 transitions to first place in 960 held-out appearances. All 104 came with a lower probability for the designated answer. These appearances reuse 31 items. Only one of twelve aggregate comparisons improved the held-out count. In the separate 500-step 8B check, GLU and linear adapters reached 34/80 and 30/80 against a native 36/80.
+
+## Verification
+
+Run python3 scripts/replay.py in the release root with Python 3.12. This offline check recomputes the tables from archived scores and historical margins. It trusts those observations. The README describes separate regeneration on Apple silicon. The earlier unseeded fits cannot be reconstructed exactly.
